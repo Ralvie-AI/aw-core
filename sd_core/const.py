@@ -10,6 +10,7 @@ PIPE_NAME = r'\\.\pipe\AppSocket'
 # DEVELOPMENT_MODE = 1 is for production.
 DEVELOPMENT_MODE = 0
 STAGING = 1
+LOCAL_SERVER = 1 # 1 is using ralvie test server
 
 INTERNAL = 0
 FORCE_VERBOSE = False     # True = dev / False = producton
