@@ -4,6 +4,8 @@ import socket
 import struct
 from typing import Optional, Set
 
+from sd_core.const import DEVELOPMENT_MODE
+
 # --- Win32 Process Snapshot Definitions ---
 TH32CS_SNAPPROCESS = 0x00000002
 
@@ -62,6 +64,16 @@ def get_active_server_url(
     process_name: str = "sd-server.exe",
     host: str = "127.0.0.1"
 ) -> Optional[str]:
+    
+    if DEVELOPMENT_MODE == 1:
+        import json 
+        import tempfile
+        from pathlib import Path
+        PORT_FILE = Path(tempfile.gettempdir()) / "sd-server.port.json"
+        data = json.loads(PORT_FILE.read_text())
+        url = data["url"]
+        return url 
+    
     pids = _get_pids_by_name(process_name)
     if not pids:
         return None
