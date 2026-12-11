@@ -1625,7 +1625,8 @@ class PeeweeStorage(AbstractStorage):
     def get_event_ocr_text(self, event_ids):
         query = (
             ScreenShotModel.select(ScreenShotModel.id, 
-                                   ScreenShotModel.event_id, 
+                                   ScreenShotModel.event_id,
+                                   ScreenShotModel.file_path,
                                    ScreenShotModel.ocr_text)
                 .where(
                     (ScreenShotModel.event_id.in_(event_ids)) &
