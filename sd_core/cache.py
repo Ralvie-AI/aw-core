@@ -69,11 +69,12 @@ def keychain_item_exists(service: str) -> bool:
 
 
 def delete_password(service: str) -> str:
-    logger.info("Deleting password for service %s.", service)
     with _lock:
         credentials_cache.clear()
         if not keychain_item_exists(service):
+            logger.debug("No stored password found for service %s.", service)
             return "Keychain item not found"
+        logger.info("Deleting password for service %s.", service)
         if IS_MACOS:
             ok = run_keychain_command(
                 ["security", "delete-generic-password", "-s", service, "-a", service]
@@ -81,7 +82,6 @@ def delete_password(service: str) -> str:
             return "Success" if ok else "Failed"
         keyring.delete_password(service, service)
         return "Success"
-
 
 def store_credentials(service: str, credentials: dict) -> None:
     with _lock:
