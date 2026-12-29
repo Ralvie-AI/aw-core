@@ -2,9 +2,10 @@
 import os 
 
 TIME_OUT = 60
-TMP_VERSION = "1.3.5"
+TMP_VERSION = "1.4.0"
 
 PIPE_NAME = r'\\.\pipe\AppSocket'
+SOCK_PATH = "/tmp/my_app.sock"
 
 # DEVELOPMENT_MODE = 0 is for local development.
 # DEVELOPMENT_MODE = 1 is for production.
