@@ -1,7 +1,10 @@
 import ctypes
 from ctypes import wintypes
+import json
 import socket
 import struct
+import sys
+import tempfile
 from typing import Optional, Set
 
 from sd_core.const import DEVELOPMENT_MODE
@@ -65,14 +68,16 @@ def get_active_server_url(
     host: str = "127.0.0.1"
 ) -> Optional[str]:
     
-    if DEVELOPMENT_MODE == 1:
-        import json 
-        import tempfile
+    if DEVELOPMENT_MODE == 1 or not getattr(sys, "frozen", False):
         from pathlib import Path
+
         PORT_FILE = Path(tempfile.gettempdir()) / "sd-server.port.json"
-        data = json.loads(PORT_FILE.read_text())
-        url = data["url"]
-        return url 
+        try:
+            data = json.loads(PORT_FILE.read_text(encoding="utf-8"))
+            url = data.get("url") if isinstance(data, dict) else None
+        except (OSError, ValueError):
+            return None
+        return url if isinstance(url, str) and url.startswith("http://") else None
     
     pids = _get_pids_by_name(process_name)
     if not pids:

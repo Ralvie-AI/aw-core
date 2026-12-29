@@ -2,10 +2,10 @@ import os
 import subprocess
 import sys
 import logging
+from pathlib import Path
 
 from sd_core.os_util import get_window_version
 from sd_core.util import get_running_path
-from sd_core.const import DEVELOPMENT_MODE
 
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -53,37 +53,57 @@ def get_login_items():
         return app_name in items
     return False
 
+
+def _windows_startup_shortcut_path() -> str:
+    appdata = os.environ.get("APPDATA", "")
+    return os.path.join(
+        appdata,
+        "Microsoft",
+        "Windows",
+        "Start Menu",
+        "Programs",
+        "Startup",
+        "Sundial.lnk",
+    )
+
 def check_startup_status():
     """
     Check if the application is set to launch on startup.
     """
     if sys.platform == "darwin":
         return get_login_items()
-    elif sys.platform == "win32":
-
-        if DEVELOPMENT_MODE == 0:
-            if get_window_version() == 10:
-
-                key_path = r'Software\Microsoft\Windows\CurrentVersion\Run'
-
-                try:
-                    with winreg.OpenKey(
-                            key=winreg.HKEY_CURRENT_USER,
-                            sub_key=key_path,
-                            reserved=0,
-                            access=winreg.KEY_READ,
-                    ) as key:
-                        value, _ = winreg.QueryValueEx(key, app_name)
-                        return True
-                except FileNotFoundError:
-                    return False
-            else:
-                return False
-            
-        else:
+    if sys.platform == "win32":
+        if get_window_version() == 11 and os.path.isfile(_windows_startup_shortcut_path()):
+            return True
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                key_path,
+                0,
+                winreg.KEY_READ,
+            ) as key:
+                winreg.QueryValueEx(key, app_name)
+                return True
+        except FileNotFoundError:
             return False
-        
     return False
+
+
+def _windows_startup_command() -> str:
+    if getattr(sys, "frozen", False):
+        return app_path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    module_paths = [str(repo_root / name) for name in ("sd-main", "sd-core", "sd-server")]
+    python = Path(sys.executable)
+    pythonw = python.with_name("pythonw.exe")
+    executable = str(pythonw if pythonw.is_file() else python)
+    code = (
+        f"import sys; sys.path[:0] = {module_paths!r}; "
+        "from sd_main.main import main; main()"
+    )
+    return subprocess.list2cmdline([executable, "-c", code])
 
 
 def set_autostart_registry(autostart: bool = True) -> bool:
@@ -91,35 +111,28 @@ def set_autostart_registry(autostart: bool = True) -> bool:
     Create, update, or delete the Windows autostart registry key.
     """
 
-    if sys.platform == "win32":
-        
-        if DEVELOPMENT_MODE == 0:
-       
-            if get_window_version() == 10:
-                key_path = r'Software\Microsoft\Windows\CurrentVersion\Run'
-                logger.info(f"set_autostart_registry set_autostart_registry app_path {app_path}")
-                
-                try:
-                    with winreg.OpenKey(
-                            key=winreg.HKEY_CURRENT_USER,
-                            sub_key=key_path,
-                            reserved=0,
-                            access=winreg.KEY_ALL_ACCESS,
-                    ) as key:
-                        if autostart:
-                            winreg.SetValueEx(key, app_name, 0,
-                                            winreg.REG_SZ, app_path)
-                        else:
-                            winreg.DeleteValue(key, app_name)
-                except OSError:
-                    return False
-                return True
-            else:
-                return False
-                    
-        else:
-            return False    
-        
+    if sys.platform == "win32" and get_window_version() in (10, 11):
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                key_path,
+                0,
+                winreg.KEY_SET_VALUE,
+            ) as key:
+                if autostart:
+                    winreg.SetValueEx(
+                        key, app_name, 0, winreg.REG_SZ, _windows_startup_command()
+                    )
+                else:
+                    try:
+                        winreg.DeleteValue(key, app_name)
+                    except FileNotFoundError:
+                        pass
+            return True
+        except OSError:
+            logger.exception("Could not update the Windows startup setting.")
+            return False
     return False
 
 
